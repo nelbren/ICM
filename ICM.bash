@@ -489,14 +489,7 @@ setGateway() {
     "$MY_DIR_BIN/run-elevated.cmd" $1 $2
     sleep 2 # Esperar a que se termine de aplicar el comando anterior
   elif [ "$OS" == "MACOS" ]; then
-    # https://stackoverflow.com/questions/5560442/how-to-run-two-commands-with-sudo
-#    sudo -s -- 1>/dev/null <<EOF
-#route delete default
-#route add default $1
-#EOF
-    # https://chatgpt.com/share/683a3644-a660-8005-b497-1fd8ed7d8d8c
-    sudo "$MY_DIR_BIN/run-elevated.sh" $1 $2 2>/dev/null 1>&2
-    # sudo "$MY_DIR_BIN/run-elevated.sh" $1 $2
+    sudo "$MY_DIR_BIN/run-elevated.sh" "$1" "$2" || return 1
   elif [ "$OS" == "LINUX" ]; then
     sudo -s -- <<EOF
 ip route del 0/0
@@ -877,7 +870,7 @@ disableInternet() {
   if [ -n "$IP" ]; then
     gateway=$(getGateway)
     #echo $gateway
-    setGateway $IP INICIO
+    setGateway "$IP" INICIO || return 1
     internetOff=1
   fi
 }
@@ -885,7 +878,7 @@ enableInternet() {
   if [ -n "$IP" ]; then
     if [ "$internetOff" == "1" ]; then
       # TODO: Mostrar actividad y su resultado
-      setGateway $gateway FIN
+      setGateway "$gateway" FIN || return 1
       internetOff=0
     fi
   fi
@@ -963,8 +956,14 @@ updateMVC() {
 setVariables $1 $2 $3
 checkStatus
 logBegin
-disableInternet
+disableInternet || { echo "No se pudo aplicar el bloqueo. Revisa PF y ejecuta INTERNET_ENABLE." >&2; exit 1; }
 while [ "$RUNNING" == "1" ]; do
+  if [ "$OS" == "MACOS" ] && [ "$internetOff" == "1" ]; then
+    if ! sudo "$MY_DIR_BIN/run-elevated.sh" "$IP" REVISAR; then
+      echo "No se pudo verificar PF. Revisa el bloqueo y ejecuta INTERNET_ENABLE al terminar." >&2
+      exit 1
+    fi
+  fi
   count
   checkInternet
   checkIA

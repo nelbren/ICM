@@ -1,24 +1,10 @@
 #!/bin/bash
-
-if [ $# -ne 2 ]; then
-    echo "Uso: $0 <IP_permitida> <INICIO|FIN>"
-    exit 1
-fi
-
-ALLOW_IP="$1"
-ACTION=$(echo "$2" | tr '[:lower:]' '[:upper:]')
-
-case "$ACTION" in
-    INICIO)
-        echo "DOING INICIO"
-        ~/ICM/.bin/internet_disable.sh $ALLOW_IP
-        ;;
-    FIN)
-        echo "DOING FIN"
-        ~/ICM/.bin/internet_enable.sh
-        ;;
-    *)
-        echo "Unrecognized action: $ACTION. Use INCIO or FIN."
-        exit 1
-        ;;
+set -eu
+[[ $# == 2 ]] || { echo "Uso: $0 IP_ICMd INICIO|REVISAR|FIN" >&2; exit 1; }
+dir=$(dirname "$0")
+case "$2" in
+    INICIO) exec "$dir/internet_disable.sh" "$1" ;;
+    REVISAR) exec "$dir/internet_disable.sh" --refresh "$1" ;;
+    FIN) exec "$dir/internet_enable.sh" ;;
+    *) echo "Acción desconocida: $2" >&2; exit 1 ;;
 esac

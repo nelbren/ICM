@@ -68,5 +68,9 @@ A bash script for **🪟Windows** (using git bash), **🍎MacOS** and **🐧Linu
        Run the alias:
        `INTERNET_DISABLE`
 
+## macOS
+
+[Prueba del cortafuegos con UTM y SSH local](docs/PF-UTM.md)
+
 <!-- markdownlint-disable MD033 -->
 <div style="text-align: center; color: gray;">MADE WITH 💛 BY NELBREN</div>

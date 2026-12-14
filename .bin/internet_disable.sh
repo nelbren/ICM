@@ -1,57 +1,30 @@
 #!/bin/bash
+set -euo pipefail
+source "$(dirname "$0")/icm-pf.sh"
 
-if [ "$EUID" -ne 0 ]; then
-    echo "This script requires superuser privileges. Use sudo."
+policy=/etc/icm-utm.uuid
+mode=apply
+case ${1:-} in
+    --preview|--refresh) mode=$1; shift ;;
+esac
+if [[ $# != 1 && ! ( $mode == --preview && $# == 2 ) ]]; then
+    echo "Uso: $0 [--preview] IP_ICMd [UUID_solo_para_vista_previa]" >&2
     exit 1
 fi
-
-if [ $# -ne 1 ]; then
-    echo "Uso: $0 <ICMd_IP>"
-    exit 1
+uuid=${2:-}
+if [[ -z $uuid && -f $policy ]]; then
+    [[ $(stat -f '%u:%Lp' "$policy") == 0:644 ]] || {
+        echo "Se requiere $policy de root con permisos 644" >&2; exit 1
+    }
+    uuid=$(cat "$policy")
 fi
 
-ALLOW_IP="$1"
-
-DEFAULT_IFACE=$(route -n get default 2>/dev/null | awk '/interface:/ { print $2 }')
-
-if [ -z "$DEFAULT_IFACE" ]; then
-    DEFAULT_IFACE=en0
-    echo "The active network interface could not be detected. Using: $DEFAULT_IFACE"
-    exit 1
+if [[ $mode == --preview ]]; then
+    candidate=$(rules "$1" "$uuid")
+    echo "$candidate"
+    pfctl -nf - <<< "$candidate"
+    exit
 fi
-
-ANCHOR_NAME="blockall"
-ANCHOR_FILE="/etc/pf.anchors/${ANCHOR_NAME}"
-PF_CONF="/etc/pf.conf"
-
-echo "Configuring pf to only allow access to $ALLOW_IP on the $DEFAULT_IFACE interface"
-
-# pass out proto tcp to $ALLOW_IP port 8080
-# pass in quick inet from $ALLOW_IP
-
-cat <<EOF > "$ANCHOR_FILE"
-block out all
-block in all
-pass out to $ALLOW_IP
-pass in from $ALLOW_IP
-EOF
-
-if ! grep -q "anchor \"$ANCHOR_NAME\"" "$PF_CONF"; then
-    echo "anchor \"$ANCHOR_NAME\"" >> "$PF_CONF"
-    echo "load anchor \"$ANCHOR_NAME\" from \"$ANCHOR_FILE\"" >> "$PF_CONF"
-fi
-
-# ls -l ~/ICM/.bin/fw4instructure.sh
-# ~/ICM/.bin/fw4instructure.sh add
-# echo SALIDA: $?
-
-echo "♻️ Reloading anchor '$ANCHOR_NAME'..."
-pfctl -a "$ANCHOR_NAME" -f "$ANCHOR_FILE"
-
-pfctl -nf "$PF_CONF" || { echo "Error in pf configuration."; exit 1; }
-
-pfctl -f "$PF_CONF"
-pfctl -e
-echo "Lock is on. Only $ALLOW_IP is output."
-
-# read x
+[[ $EUID == 0 ]] || { echo "Se requiere sudo" >&2; exit 1; }
+ipv4 "$1" || { echo "IPv4 de ICMd inválida" >&2; exit 1; }
+apply_rules "$1" "$uuid" "$mode"

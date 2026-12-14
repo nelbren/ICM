@@ -1,20 +1,5 @@
 #!/bin/bash
-
-if [ "$EUID" -ne 0 ]; then
-    echo "This script requires superuser privileges. Use sudo."
-    exit 1
-fi
-
-ANCHOR_NAME="blockall"
-ANCHOR_FILE="/etc/pf.anchors/${ANCHOR_NAME}"
-PF_CONF="/etc/pf.conf"
-
-echo "Disabling lock pf..."
-
-pfctl -d
-
-rm -f "$ANCHOR_FILE"
-
-echo "Blocking disabled. Full internet access restored."
-
-# read x
+set -euo pipefail
+source "$(dirname "$0")/icm-pf.sh"
+[[ $EUID == 0 ]] || { echo "Se requiere sudo" >&2; exit 1; }
+release_rules
